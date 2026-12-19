@@ -110,6 +110,19 @@ const voteOnPoll = async (userId, groupId, pollId, optionId) => {
   return chatRepo.castVote({ pollId, optionId, userId });
 };
 
+const removeVoteFromPoll = async (userId, groupId, pollId) => {
+  const member = await prisma.groupMember.findFirst({ where: { groupId, userId } });
+  if (!member) throw Object.assign(new Error('You are not a member of this trip.'), { statusCode: 403 });
+
+  const poll = await chatRepo.getPollById(pollId);
+  if (!poll) throw Object.assign(new Error('Poll not found.'), { statusCode: 404 });
+  if (poll.status === 'closed') throw Object.assign(new Error('This poll is already closed.'), { statusCode: 400 });
+  if (poll.groupId !== groupId) throw Object.assign(new Error('Poll does not belong to this trip.'), { statusCode: 403 });
+
+  await chatRepo.deletePollUserVote(pollId, userId);
+  return { removed: true };
+};
+
 const closePoll = async (userId, groupId, pollId) => {
   const poll = await chatRepo.getPollById(pollId);
   if (!poll) throw Object.assign(new Error('Poll not found.'), { statusCode: 404 });
@@ -193,6 +206,6 @@ const fireInteractionEmbedding = async (groupId, pollId, summaryText) => {
 
 module.exports = {
   getMessages, saveTextMessage, saveImageMessage, getImageKitAuth,
-  createPoll, updatePoll, deletePoll, voteOnPoll, closePoll, getPolls,
+  createPoll, updatePoll, deletePoll, voteOnPoll, removeVoteFromPoll, closePoll, getPolls,
   buildPollResultSummary, fireInteractionEmbedding,
 };

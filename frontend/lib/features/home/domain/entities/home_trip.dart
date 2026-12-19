@@ -6,6 +6,7 @@ class HomeTripMemberEntity extends Equatable {
   final String role;
   final String username;
   final String fullName;
+  final String? avatarUrl;
 
   const HomeTripMemberEntity({
     required this.id,
@@ -13,10 +14,11 @@ class HomeTripMemberEntity extends Equatable {
     required this.role,
     required this.username,
     required this.fullName,
+    this.avatarUrl,
   });
 
   @override
-  List<Object?> get props => [id, userId, role, username, fullName];
+  List<Object?> get props => [id, userId, role, username, fullName, avatarUrl];
 }
 
 class HomeTripEntity extends Equatable {

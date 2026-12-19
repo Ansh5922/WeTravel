@@ -137,15 +137,21 @@ const deletePoll = async (pollId) => {
 };
 
 const castVote = async ({ pollId, optionId, userId }) => {
-  // Upsert: one vote per user per poll (update if they re-vote)
+  // Toggle off if re-tapping the already selected option; otherwise upsert vote
   const existing = await prisma.pollVote.findFirst({ where: { pollId, userId } });
   if (existing) {
-    return prisma.pollVote.update({
+    if (existing.optionId === optionId) {
+      await prisma.pollVote.delete({ where: { id: existing.id } });
+      return { vote: existing, removed: true };
+    }
+    const updated = await prisma.pollVote.update({
       where: { id: existing.id },
       data: { optionId },
     });
+    return { vote: updated, removed: false };
   }
-  return prisma.pollVote.create({ data: { pollId, optionId, userId } });
+  const created = await prisma.pollVote.create({ data: { pollId, optionId, userId } });
+  return { vote: created, removed: false };
 };
 
 const closePoll = async (pollId) => {

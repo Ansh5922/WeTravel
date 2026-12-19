@@ -145,17 +145,28 @@ class PollBloc extends Bloc<PollEvent, PollState> {
     debugPrint('[POLL_BLOC] 🗳️ Event: PollVoteRequested (pollId: ${event.pollId}, optionId: ${event.optionId})');
 
     try {
+      int? previousTotalVotes;
+      if (state is PollsLoadedState) {
+        final existing = (state as PollsLoadedState).polls.where((p) => p.id == event.pollId).firstOrNull;
+        previousTotalVotes = existing?.totalVotes;
+      }
+
       await castVoteUseCase(
         tripId: event.tripId,
         pollId: event.pollId,
         optionId: event.optionId,
       );
-      debugPrint('[POLL_BLOC] ✅ Vote recorded!');
+      debugPrint('[POLL_BLOC] ✅ Vote updated!');
 
       final polls = await getPollsUseCase(event.tripId);
+      final updatedPoll = polls.where((p) => p.id == event.pollId).firstOrNull;
+      final bool wasRemoved = previousTotalVotes != null &&
+          updatedPoll != null &&
+          updatedPoll.totalVotes < previousTotalVotes;
+
       emit(PollsLoadedState(
         polls: polls,
-        successMessage: 'Vote recorded.',
+        successMessage: wasRemoved ? 'Vote removed.' : 'Vote recorded.',
       ));
     } on ServerException catch (e) {
       debugPrint('[POLL_BLOC] ❌ Vote Error: ${e.message}');

@@ -589,6 +589,13 @@ class _FriendsListViewState extends State<FriendsListView> {
   }
 
   Widget _buildErrorState(String message) {
+    final bool looksLikeServerDump = message.contains('\n') ||
+        message.contains('prisma.') ||
+        message.length > 160;
+    final displayMessage = looksLikeServerDump
+        ? 'Unable to load your friends list right now. Please try again.'
+        : message;
+
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
       children: [
@@ -607,8 +614,10 @@ class _FriendsListViewState extends State<FriendsListView> {
         ),
         const SizedBox(height: 6),
         Text(
-          message,
+          displayMessage,
           textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.inter(
             fontSize: 13,
             color: const Color(0xFF64748B),

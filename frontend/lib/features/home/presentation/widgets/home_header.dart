@@ -4,6 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/widgets/auth_scenic_decorations.dart';
+import '../../../friends/presentation/bloc/friend_bloc.dart';
+import '../../../friends/presentation/bloc/friend_state.dart';
+import '../../../inbox/presentation/bloc/inbox_bloc.dart';
+import '../../../inbox/presentation/bloc/inbox_state.dart';
 import '../../../profile/presentation/bloc/profile_bloc.dart';
 
 /// Top scenic hero header with brand bar, notification bell, profile avatar,
@@ -14,6 +18,7 @@ class HomeHeader extends StatelessWidget {
   final VoidCallback? onMenuTap;
   final VoidCallback? onNotificationTap;
   final VoidCallback? onProfileTap;
+  final bool? hasNotifications;
 
   const HomeHeader({
     super.key,
@@ -22,6 +27,7 @@ class HomeHeader extends StatelessWidget {
     this.onMenuTap,
     this.onNotificationTap,
     this.onProfileTap,
+    this.hasNotifications,
   });
 
   @override
@@ -30,6 +36,18 @@ class HomeHeader extends StatelessWidget {
     final authState = context.watch<AuthBloc>().state;
     final profileState = context.watch<ProfileBloc>().state;
     final user = profileState.updatedUser ?? authState.user;
+
+    bool showNotificationDot = hasNotifications ?? false;
+    if (hasNotifications == null) {
+      final inboxState = context.watch<InboxBloc>().state;
+      final friendState = context.watch<FriendBloc>().state;
+      final int pendingInvites =
+          inboxState is InboxLoadedState ? inboxState.pendingCount : 0;
+      final int pendingFriends = friendState is FriendsLoadedState
+          ? friendState.pendingRequests.length
+          : 0;
+      showNotificationDot = (pendingInvites + pendingFriends) > 0;
+    }
 
     final String displayName = (user?.fullName != null && user!.fullName!.isNotEmpty)
         ? user.fullName!
@@ -141,18 +159,19 @@ class HomeHeader extends StatelessWidget {
                               color: Colors.white,
                               size: 26,
                             ),
-                            Positioned(
-                              top: 1,
-                              right: 1,
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFF59E0B),
-                                  shape: BoxShape.circle,
+                            if (showNotificationDot)
+                              Positioned(
+                                top: 1,
+                                right: 1,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFF59E0B),
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                       ),

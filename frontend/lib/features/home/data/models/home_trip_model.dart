@@ -8,6 +8,7 @@ class HomeTripMemberModel extends HomeTripMemberEntity {
     required super.role,
     required super.username,
     required super.fullName,
+    super.avatarUrl,
   });
 
   factory HomeTripMemberModel.fromJson(Map<String, dynamic> json) {
@@ -18,6 +19,7 @@ class HomeTripMemberModel extends HomeTripMemberEntity {
       role: json['role']?.toString() ?? 'member',
       username: userData['username']?.toString() ?? '',
       fullName: userData['fullName']?.toString() ?? userData['username']?.toString() ?? 'Traveler',
+      avatarUrl: userData['avatarUrl']?.toString(),
     );
   }
 }
