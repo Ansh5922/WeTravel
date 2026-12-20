@@ -38,7 +38,7 @@ const findFriendshipById = async (friendshipId, userId) => {
       OR: [{ userId }, { friendId: userId }],
     },
     include: {
-      user:   { select: SAFE_USER_SELECT },
+      user: { select: SAFE_USER_SELECT },
       friend: { select: SAFE_USER_SELECT },
     },
   });
@@ -64,7 +64,7 @@ const updateFriendshipStatus = async (friendshipId, status) => {
     where: { id: friendshipId },
     data: { status },
     include: {
-      user:   { select: SAFE_USER_SELECT },
+      user: { select: SAFE_USER_SELECT },
       friend: { select: SAFE_USER_SELECT },
     },
   });
@@ -80,7 +80,7 @@ const getAcceptedFriends = async (userId) => {
       OR: [{ userId }, { friendId: userId }],
     },
     include: {
-      user:   { select: SAFE_USER_SELECT },
+      user: { select: SAFE_USER_SELECT },
       friend: { select: SAFE_USER_SELECT },
     },
   });
@@ -110,7 +110,6 @@ const getSentRequests = async (userId) => {
     include: {
       friend: { select: SAFE_USER_SELECT },
     },
-    orderBy: { createdAt: 'desc' },
   });
 };
 

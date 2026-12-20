@@ -1047,7 +1047,7 @@ class WorkspacePollCard extends StatelessWidget {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: InkWell(
-                        onTap: () => onVote(option.id),
+                        onTap: activePoll.isClosed ? null : () => onVote(option.id),
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1297,24 +1297,77 @@ class BuddyProfileSheet extends StatelessWidget {
   bool get isCreator => member.userId == trip.createdBy;
   bool get isAdmin => member.role == 'admin' || isCreator;
 
+  static const Map<String, String> _constraintLabels = {
+    'walking_limits': 'Walking Limits',
+    'vertigo_heights': 'Vertigo / Heights',
+    'respiratory_asthma': 'Respiratory / Asthma',
+    'heat_sensitive': 'Heat Sensitive',
+    'cold_sensitive': 'Cold Sensitive',
+    'high_altitude': 'High Altitude',
+    'high_humidity': 'High Humidity',
+  };
+
+  static String _formatConstraintLabel(String rawKey) {
+    final normalized = rawKey.trim().toLowerCase();
+    if (_constraintLabels.containsKey(normalized)) {
+      return _constraintLabels[normalized]!;
+    }
+    final words = rawKey
+        .replaceAll('_', ' ')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+        .toList();
+    return words.join(' ');
+  }
+
+  static List<String> _extractActiveConstraints(dynamic raw) {
+    if (raw == null) return const [];
+    final List<String> active = [];
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        final isEnabled = value == true ||
+            value?.toString().trim().toLowerCase() == 'true';
+        if (isEnabled) {
+          final label = _formatConstraintLabel(key.toString());
+          if (label.isNotEmpty) active.add(label);
+        }
+      });
+    } else if (raw is List) {
+      for (final item in raw) {
+        final str = item?.toString().trim() ?? '';
+        if (str.isNotEmpty &&
+            str.toLowerCase() != 'null' &&
+            str.toLowerCase() != 'false' &&
+            str.toLowerCase() != 'none') {
+          active.add(_formatConstraintLabel(str));
+        }
+      }
+    } else if (raw is String) {
+      final str = raw.trim();
+      if (str.isNotEmpty &&
+          str != '{}' &&
+          str != '[]' &&
+          str.toLowerCase() != 'null' &&
+          str.toLowerCase() != 'none') {
+        active.add(_formatConstraintLabel(str));
+      }
+    }
+    return active;
+  }
+
   @override
   Widget build(BuildContext context) {
     final initial = member.fullName.isNotEmpty
         ? member.fullName[0].toUpperCase()
         : (member.username.isNotEmpty ? member.username[0].toUpperCase() : '?');
 
-    // Extract constraints if available
-    List<String> constraints = [];
-    if (member.healthConstraints is List) {
-      constraints.addAll((member.healthConstraints as List).map((e) => e.toString()));
-    } else if (member.healthConstraints != null) {
-      constraints.add(member.healthConstraints.toString());
-    }
-    if (member.climateSensitivities is List) {
-      constraints.addAll((member.climateSensitivities as List).map((e) => e.toString()));
-    } else if (member.climateSensitivities != null) {
-      constraints.add(member.climateSensitivities.toString());
-    }
+    // Extract active constraints only (ignoring false flags)
+    final List<String> constraints = [
+      ..._extractActiveConstraints(member.healthConstraints),
+      ..._extractActiveConstraints(member.climateSensitivities),
+    ];
 
     return Container(
       decoration: const BoxDecoration(
@@ -1493,51 +1546,81 @@ class BuddyProfileSheet extends StatelessWidget {
               ),
 
               // 4. Constraints / Health Sensitivities
-              if (constraints.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Health & Sensitivities',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF334155),
-                    ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Health & Sensitivities',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF334155),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: constraints.map((c) {
-                    final clean = c.replaceAll('_', ' ').trim();
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF92400E)),
-                          const SizedBox(width: 5),
-                          Text(
-                            clean,
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF92400E),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: constraints.isEmpty
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 14,
+                              color: Color(0xFF64748B),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 5),
+                            Text(
+                              'None',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: constraints.map((clean) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFFDE68A)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF92400E)),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    clean,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF92400E),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
                       ),
-                    );
-                  }).toList(),
-                ),
-              ],
+              ),
 
               const SizedBox(height: 24),
 

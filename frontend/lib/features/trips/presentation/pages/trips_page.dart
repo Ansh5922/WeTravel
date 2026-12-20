@@ -1042,19 +1042,45 @@ class _TripCard extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 1.5),
               ),
-              child: Center(
-                child: Text(
-                  displayMembers[i].fullName.isNotEmpty
-                      ? displayMembers[i].fullName[0].toUpperCase()
-                      : (displayMembers[i].username.isNotEmpty
-                          ? displayMembers[i].username[0].toUpperCase()
-                          : '?'),
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
+              child: ClipOval(
+                child: (displayMembers[i].avatarUrl != null &&
+                        displayMembers[i].avatarUrl!.trim().isNotEmpty &&
+                        (displayMembers[i].avatarUrl!.startsWith('http://') ||
+                            displayMembers[i].avatarUrl!.startsWith('https://')))
+                    ? Image.network(
+                        displayMembers[i].avatarUrl!,
+                        width: 22,
+                        height: 22,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Center(
+                          child: Text(
+                            displayMembers[i].fullName.isNotEmpty
+                                ? displayMembers[i].fullName[0].toUpperCase()
+                                : (displayMembers[i].username.isNotEmpty
+                                    ? displayMembers[i].username[0].toUpperCase()
+                                    : '?'),
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: Text(
+                          displayMembers[i].fullName.isNotEmpty
+                              ? displayMembers[i].fullName[0].toUpperCase()
+                              : (displayMembers[i].username.isNotEmpty
+                                  ? displayMembers[i].username[0].toUpperCase()
+                                  : '?'),
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
               ),
             ),
           ),

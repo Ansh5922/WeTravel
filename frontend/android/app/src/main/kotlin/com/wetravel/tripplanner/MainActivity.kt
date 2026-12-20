@@ -1,5 +1,6 @@
-package com.example.frontend
+package com.wetravel.tripplanner
 
 import io.flutter.embedding.android.FlutterActivity
 
 class MainActivity : FlutterActivity()
+

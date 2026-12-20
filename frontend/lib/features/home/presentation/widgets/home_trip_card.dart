@@ -17,6 +17,7 @@ class HomeTripCard extends StatelessWidget {
   final int memberCount;
   final String location;
   final List<String> avatars;
+  final List<AvatarItem>? avatarItems;
   final VoidCallback? onTap;
 
   const HomeTripCard({
@@ -30,7 +31,8 @@ class HomeTripCard extends StatelessWidget {
     required this.dateText,
     required this.memberCount,
     required this.location,
-    required this.avatars,
+    this.avatars = const [],
+    this.avatarItems,
     this.onTap,
   });
 
@@ -108,21 +110,16 @@ class HomeTripCard extends StatelessWidget {
         text = const Color(0xFFD97706);
       }
 
-      // Assign realistic avatars for members
-      final List<String> avatarsList = [];
-      const fallbackAvatars = [
-        'assets/images/avatar_user.jpg',
-        'assets/images/avatar_1.jpg',
-        'assets/images/avatar_2.jpg',
-        'assets/images/avatar_devansh.jpg',
-        'assets/images/avatar_neha.jpg',
-      ];
-      final count = trip.members.isNotEmpty
-          ? trip.members.length
-          : (trip.memberCount > 0 ? trip.memberCount : 1);
-      for (int i = 0; i < count && i < 3; i++) {
-        avatarsList.add(fallbackAvatars[i % fallbackAvatars.length]);
-      }
+      // Use actual trip member photos (with initials fallback when no avatarUrl is set)
+      final List<AvatarItem> memberAvatarItems = trip.members.take(3).map((member) {
+        final name = member.fullName.trim().isNotEmpty
+            ? member.fullName.trim()
+            : member.username.trim();
+        return AvatarItem(
+          imageUrl: member.avatarUrl,
+          displayName: name.isNotEmpty ? name : '?',
+        );
+      }).toList();
 
       // Determine scenic thumbnail
       String? imagePath;
@@ -161,7 +158,7 @@ class HomeTripCard extends StatelessWidget {
         dateText: trip.dateText,
         memberCount: trip.memberCount,
         location: trip.location,
-        avatars: avatarsList,
+        avatarItems: memberAvatarItems,
         onTap: onTap,
       );
     }
@@ -391,6 +388,7 @@ class HomeTripCard extends StatelessWidget {
                       // Overlapping Member Avatars
                       AvatarStack(
                         avatarPaths: avatars,
+                        items: avatarItems,
                         size: 24,
                         overlap: 8,
                       ),

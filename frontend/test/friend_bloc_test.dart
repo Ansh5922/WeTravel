@@ -11,6 +11,7 @@ class FakeFriendRepository implements FriendRepository {
   List<FriendEntity>? friendsToReturn;
   List<FriendRequestEntity>? requestsToReturn;
   Exception? exceptionToThrow;
+  Exception? sentRequestsExceptionToThrow;
 
   @override
   Future<List<FriendEntity>> getFriends() async {
@@ -57,6 +58,7 @@ class FakeFriendRepository implements FriendRepository {
 
   @override
   Future<List<SentFriendRequestEntity>> getSentRequests() async {
+    if (sentRequestsExceptionToThrow != null) throw sentRequestsExceptionToThrow!;
     if (exceptionToThrow != null) throw exceptionToThrow!;
     return [
       SentFriendRequestEntity(
@@ -184,6 +186,18 @@ void main() {
       expect(friendBloc.state, isA<FriendsLoadedState>());
       final loaded = friendBloc.state as FriendsLoadedState;
       expect(loaded.successMessage, contains('accepted'));
+    });
+
+    test('FriendsFetchRequested still loads friends when getSentRequests fails', () async {
+      fakeRepository.sentRequestsExceptionToThrow = Exception('Unknown argument createdAt');
+      friendBloc.add(const FriendsFetchRequested());
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(friendBloc.state, isA<FriendsLoadedState>());
+      final loaded = friendBloc.state as FriendsLoadedState;
+      expect(loaded.friends.length, 1);
+      expect(loaded.pendingRequests.length, 1);
+      expect(loaded.sentRequests, isEmpty);
     });
   });
 }

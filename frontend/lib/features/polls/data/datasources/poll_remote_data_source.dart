@@ -185,8 +185,11 @@ class PollRemoteDataSourceImpl implements PollRemoteDataSource {
       debugPrint('[POLL_REMOTE_DS] 📥 Res: ${response.statusCode} -> ${response.data}');
 
       if (response.statusCode == 200 && response.data['status'] == 'success') {
-        final data = response.data['data']['vote'];
-        final pollJson = data['poll'] ?? data;
+        final rawData = response.data['data'];
+        final voteData = rawData is Map ? rawData['vote'] : null;
+        final pollJson = (voteData is Map<String, dynamic> && voteData['poll'] is Map<String, dynamic>)
+            ? voteData['poll'] as Map<String, dynamic>
+            : (voteData is Map<String, dynamic> ? voteData : <String, dynamic>{});
         return PollModel.fromJson(pollJson);
       } else {
         throw ServerException(

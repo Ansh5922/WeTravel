@@ -55,7 +55,12 @@ void main() {
             'id': 'm1',
             'userId': 'u1',
             'role': 'admin',
-            'user': {'id': 'u1', 'username': 'alex', 'fullName': 'Alex Doe'}
+            'user': {
+              'id': 'u1',
+              'username': 'alex',
+              'fullName': 'Alex Doe',
+              'avatarUrl': 'https://example.com/alex.jpg',
+            }
           }
         ],
       };
@@ -68,6 +73,7 @@ void main() {
       expect(model.statusLabel, 'Planning');
       expect(model.memberCount, 1);
       expect(model.members.first.fullName, 'Alex Doe');
+      expect(model.members.first.avatarUrl, 'https://example.com/alex.jpg');
     });
   });
 

@@ -26,6 +26,18 @@ class FriendBloc extends Bloc<FriendEvent, FriendState> {
     on<FriendRespondRequestRequested>(_onFriendRespondRequestRequested);
   }
 
+  Future<List<SentFriendRequestEntity>> _fetchSentRequestsSafe() async {
+    if (getSentFriendRequestsUseCase == null) {
+      return <SentFriendRequestEntity>[];
+    }
+    try {
+      return await getSentFriendRequestsUseCase!();
+    } catch (e) {
+      debugPrint('[FRIEND_BLOC] ⚠️ Non-fatal sent requests fetch error: $e');
+      return <SentFriendRequestEntity>[];
+    }
+  }
+
   Future<void> _onFriendsFetchRequested(
     FriendsFetchRequested event,
     Emitter<FriendState> emit,
@@ -36,16 +48,26 @@ class FriendBloc extends Bloc<FriendEvent, FriendState> {
     try {
       final friends = await getFriendsUseCase();
       final requests = await getPendingFriendRequestsUseCase();
-      final sent = getSentFriendRequestsUseCase != null ? await getSentFriendRequestsUseCase!() : <SentFriendRequestEntity>[];
+      final sent = await _fetchSentRequestsSafe();
 
-      debugPrint('[FRIEND_BLOC] ✅ Loaded ${friends.length} friend(s), ${requests.length} pending request(s), and ${sent.length} sent request(s)');
-      emit(FriendsLoadedState(friends: friends, pendingRequests: requests, sentRequests: sent));
+      debugPrint(
+        '[FRIEND_BLOC] ✅ Loaded ${friends.length} friend(s), ${requests.length} pending request(s), and ${sent.length} sent request(s)',
+      );
+      emit(
+        FriendsLoadedState(
+          friends: friends,
+          pendingRequests: requests,
+          sentRequests: sent,
+        ),
+      );
     } on ServerException catch (e) {
       debugPrint('[FRIEND_BLOC] ❌ Fetch Error: ${e.message}');
       emit(FriendErrorState(message: e.message));
     } catch (e) {
       debugPrint('[FRIEND_BLOC] 💥 Unexpected Fetch Error: $e');
-      emit(FriendErrorState(message: 'Failed to fetch friends: ${e.toString()}'));
+      emit(
+        FriendErrorState(message: 'Failed to fetch friends: ${e.toString()}'),
+      );
     }
   }
 
@@ -57,22 +79,34 @@ class FriendBloc extends Bloc<FriendEvent, FriendState> {
 
     try {
       final requests = await getPendingFriendRequestsUseCase();
-      debugPrint('[FRIEND_BLOC] ✅ Loaded ${requests.length} pending request(s)');
+      debugPrint(
+        '[FRIEND_BLOC] ✅ Loaded ${requests.length} pending request(s)',
+      );
 
       if (state is FriendsLoadedState) {
         final current = state as FriendsLoadedState;
         emit(current.copyWith(pendingRequests: requests));
       } else {
         final friends = await getFriendsUseCase();
-        final sent = getSentFriendRequestsUseCase != null ? await getSentFriendRequestsUseCase!() : <SentFriendRequestEntity>[];
-        emit(FriendsLoadedState(friends: friends, pendingRequests: requests, sentRequests: sent));
+        final sent = await _fetchSentRequestsSafe();
+        emit(
+          FriendsLoadedState(
+            friends: friends,
+            pendingRequests: requests,
+            sentRequests: sent,
+          ),
+        );
       }
     } on ServerException catch (e) {
       debugPrint('[FRIEND_BLOC] ❌ Requests Error: ${e.message}');
       emit(FriendErrorState(message: e.message));
     } catch (e) {
       debugPrint('[FRIEND_BLOC] 💥 Unexpected Requests Error: $e');
-      emit(FriendErrorState(message: 'Failed to fetch pending requests: ${e.toString()}'));
+      emit(
+        FriendErrorState(
+          message: 'Failed to fetch pending requests: ${e.toString()}',
+        ),
+      );
     }
   }
 
@@ -80,7 +114,9 @@ class FriendBloc extends Bloc<FriendEvent, FriendState> {
     FriendSendRequestRequested event,
     Emitter<FriendState> emit,
   ) async {
-    debugPrint('[FRIEND_BLOC] 🤝 Event: FriendSendRequestRequested -> username: ${event.username}');
+    debugPrint(
+      '[FRIEND_BLOC] 🤝 Event: FriendSendRequestRequested -> username: ${event.username}',
+    );
 
     try {
       await sendFriendRequestUseCase(event.username);
@@ -88,20 +124,24 @@ class FriendBloc extends Bloc<FriendEvent, FriendState> {
 
       final friends = await getFriendsUseCase();
       final requests = await getPendingFriendRequestsUseCase();
-      final sent = getSentFriendRequestsUseCase != null ? await getSentFriendRequestsUseCase!() : <SentFriendRequestEntity>[];
+      final sent = await _fetchSentRequestsSafe();
 
-      emit(FriendsLoadedState(
-        friends: friends,
-        pendingRequests: requests,
-        sentRequests: sent,
-        successMessage: 'Friend request sent to ${event.username}.',
-      ));
+      emit(
+        FriendsLoadedState(
+          friends: friends,
+          pendingRequests: requests,
+          sentRequests: sent,
+          successMessage: 'Friend request sent to ${event.username}.',
+        ),
+      );
     } on ServerException catch (e) {
       debugPrint('[FRIEND_BLOC] ❌ Send Request Error: ${e.message}');
       emit(FriendErrorState(message: e.message));
     } catch (e) {
       debugPrint('[FRIEND_BLOC] 💥 Unexpected Send Request Error: $e');
-      emit(FriendErrorState(message: 'Failed to send request: ${e.toString()}'));
+      emit(
+        FriendErrorState(message: 'Failed to send request: ${e.toString()}'),
+      );
     }
   }
 
@@ -109,28 +149,38 @@ class FriendBloc extends Bloc<FriendEvent, FriendState> {
     FriendRespondRequestRequested event,
     Emitter<FriendState> emit,
   ) async {
-    debugPrint('[FRIEND_BLOC] ✏️ Event: FriendRespondRequestRequested -> id: ${event.friendshipId}, action: ${event.action}');
+    debugPrint(
+      '[FRIEND_BLOC] ✏️ Event: FriendRespondRequestRequested -> id: ${event.friendshipId}, action: ${event.action}',
+    );
 
     try {
       await respondFriendRequestUseCase(event.friendshipId, event.action);
-      debugPrint('[FRIEND_BLOC] ✅ Friend request ${event.action}ed successfully');
+      debugPrint(
+        '[FRIEND_BLOC] ✅ Friend request ${event.action}ed successfully',
+      );
 
       final friends = await getFriendsUseCase();
       final requests = await getPendingFriendRequestsUseCase();
-      final sent = getSentFriendRequestsUseCase != null ? await getSentFriendRequestsUseCase!() : <SentFriendRequestEntity>[];
+      final sent = await _fetchSentRequestsSafe();
 
-      emit(FriendsLoadedState(
-        friends: friends,
-        pendingRequests: requests,
-        sentRequests: sent,
-        successMessage: 'Friend request ${event.action}ed.',
-      ));
+      emit(
+        FriendsLoadedState(
+          friends: friends,
+          pendingRequests: requests,
+          sentRequests: sent,
+          successMessage: 'Friend request ${event.action}ed.',
+        ),
+      );
     } on ServerException catch (e) {
       debugPrint('[FRIEND_BLOC] ❌ Respond Error: ${e.message}');
       emit(FriendErrorState(message: e.message));
     } catch (e) {
       debugPrint('[FRIEND_BLOC] 💥 Unexpected Respond Error: $e');
-      emit(FriendErrorState(message: 'Failed to respond to request: ${e.toString()}'));
+      emit(
+        FriendErrorState(
+          message: 'Failed to respond to request: ${e.toString()}',
+        ),
+      );
     }
   }
 }

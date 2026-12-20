@@ -62,8 +62,20 @@ const castVote = async (req, res, next) => {
   try {
     const { optionId } = req.body;
     if (!optionId) return res.status(400).json({ status: 'error', message: 'optionId is required.' });
-    const vote = await chatService.voteOnPoll(req.user.id, req.params.tripId, req.params.pollId, optionId);
-    res.status(200).json({ status: 'success', message: 'Vote recorded.', data: { vote } });
+    const result = await chatService.voteOnPoll(req.user.id, req.params.tripId, req.params.pollId, optionId);
+    res.status(200).json({
+      status: 'success',
+      message: result.removed ? 'Vote removed.' : 'Vote recorded.',
+      data: { vote: result.vote, removed: Boolean(result.removed) },
+    });
+  } catch (err) { next(err); }
+};
+
+/** DELETE /api/trips/:tripId/chat/polls/:pollId/vote */
+const removeVote = async (req, res, next) => {
+  try {
+    const result = await chatService.removeVoteFromPoll(req.user.id, req.params.tripId, req.params.pollId);
+    res.status(200).json({ status: 'success', message: 'Vote removed.', data: result });
   } catch (err) { next(err); }
 };
 
@@ -83,4 +95,4 @@ const getPolls = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-module.exports = { getMessages, getImageKitAuth, confirmImageMessage, createPoll, updatePoll, deletePoll, castVote, closePoll, getPolls };
+module.exports = { getMessages, getImageKitAuth, confirmImageMessage, createPoll, updatePoll, deletePoll, castVote, removeVote, closePoll, getPolls };

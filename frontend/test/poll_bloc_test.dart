@@ -189,5 +189,37 @@ void main() {
       final loaded = pollBloc.state as PollsLoadedState;
       expect(loaded.successMessage, 'Poll created.');
     });
+
+    test('PollVoteRequested emits Vote removed when total votes decrease', () async {
+      pollBloc.add(const PollsFetchRequested(tripId: 'trip_1'));
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      fakeRepository.pollsToReturn = [
+        PollEntity(
+          id: 'poll_1',
+          groupId: 'trip_1',
+          creatorId: 'usr_1',
+          question: 'Where should we eat tonight?',
+          isClosed: false,
+          options: const [
+            PollOptionEntity(id: 'opt_1', pollId: 'poll_1', optionText: 'Seafood', voteCount: 2),
+            PollOptionEntity(id: 'opt_2', pollId: 'poll_1', optionText: 'Italian', voteCount: 1),
+          ],
+          userVotedOptionId: null,
+          createdAt: DateTime.now(),
+        )
+      ];
+
+      pollBloc.add(const PollVoteRequested(
+        tripId: 'trip_1',
+        pollId: 'poll_1',
+        optionId: 'opt_1',
+      ));
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(pollBloc.state, isA<PollsLoadedState>());
+      final loaded = pollBloc.state as PollsLoadedState;
+      expect(loaded.successMessage, 'Vote removed.');
+    });
   });
 }

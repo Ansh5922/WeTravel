@@ -538,9 +538,21 @@ class _InviteMembersPageState extends State<InviteMembersPage> {
     return BlocListener<FriendBloc, FriendState>(
       listener: (context, state) {
         if (state is FriendErrorState) {
+          final rawMsg = state.message;
+          final bool looksLikeServerDump = rawMsg.contains('\n') ||
+              rawMsg.contains('prisma.') ||
+              rawMsg.length > 160;
+          final displayMsg = looksLikeServerDump
+              ? 'Unable to load friends right now. Please try again.'
+              : rawMsg;
+
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.message),
+              content: Text(
+                displayMsg,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
               backgroundColor: const Color(0xFFEF4444),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

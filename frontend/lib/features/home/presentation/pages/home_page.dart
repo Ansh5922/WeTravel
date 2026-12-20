@@ -6,6 +6,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../friends/presentation/bloc/friend_bloc.dart';
+import '../../../friends/presentation/bloc/friend_state.dart';
+import '../../../inbox/presentation/bloc/inbox_bloc.dart';
+import '../../../inbox/presentation/bloc/inbox_state.dart';
 import '../../../trips/presentation/widgets/join_trip_dialog.dart';
 import '../bloc/home_bloc.dart';
 import '../bloc/home_event.dart';
@@ -607,6 +611,15 @@ class _HomePageState extends State<HomePage> {
   // ── Modals & Actions ───────────────────────────────────────────────────────
 
   void _showNotificationSheet(BuildContext context) {
+    final inboxState = context.read<InboxBloc>().state;
+    final friendState = context.read<FriendBloc>().state;
+    final int pendingInvites =
+        inboxState is InboxLoadedState ? inboxState.pendingCount : 0;
+    final int pendingFriends = friendState is FriendsLoadedState
+        ? friendState.pendingRequests.length
+        : 0;
+    final int totalNotifications = pendingInvites + pendingFriends;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -641,29 +654,90 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFFEF3C7),
-                      shape: BoxShape.circle,
+                if (totalNotifications == 0)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF1F5F9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.notifications_off_outlined,
+                        color: Color(0xFF64748B),
+                        size: 20,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.wb_sunny_rounded,
-                      color: Color(0xFFD97706),
-                      size: 20,
+                    title: const Text(
+                      'No new notifications',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                     ),
-                  ),
-                  title: const Text(
-                    'Trip notifications are up to date!',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
-                  subtitle: const Text(
-                    'Collaborate on itinerary activities and split expenses with your group.',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
+                    subtitle: const Text(
+                      'You are all caught up on trip invites and friend requests.',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  )
+                else ...[
+                  if (pendingInvites > 0)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFEF3C7),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.mail_outline_rounded,
+                          color: Color(0xFFD97706),
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        '$pendingInvites pending trip ${pendingInvites == 1 ? 'invite' : 'invites'}',
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: const Text(
+                        'Tap to review and respond in your Inbox.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        context.go(RouteNames.inbox);
+                      },
+                    ),
+                  if (pendingFriends > 0)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE0F2FE),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          color: Color(0xFF0284C7),
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        '$pendingFriends pending friend ${pendingFriends == 1 ? 'request' : 'requests'}',
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: const Text(
+                        'Tap to view and accept in your Inbox.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        context.go(RouteNames.inbox);
+                      },
+                    ),
+                ],
               ],
             ),
           ),
