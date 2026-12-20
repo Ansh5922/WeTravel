@@ -348,8 +348,11 @@ class _ItineraryPageState extends State<ItineraryPage> {
     final cleanDest = trip?.name.isNotEmpty == true
         ? trip!.name.replaceAll(RegExp(r'\b(trip|getaway|vacation|tour|escapade|beach)\b', caseSensitive: false), '').trim()
         : '';
-    final defaultDestination = cleanDest.isNotEmpty ? cleanDest : (trip?.name ?? 'Destination');
-    final originController = TextEditingController(text: 'Delhi');
+    final defaultDestination = (trip?.destination?.isNotEmpty == true)
+        ? trip!.destination!
+        : (cleanDest.isNotEmpty ? cleanDest : (trip?.name ?? 'Destination'));
+    final defaultOrigin = (trip?.origin?.isNotEmpty == true) ? trip!.origin! : 'Delhi';
+    final originController = TextEditingController(text: defaultOrigin);
     final destinationController = TextEditingController(text: defaultDestination);
     String selectedFocus = 'Balanced';
 
@@ -472,6 +475,11 @@ class _ItineraryPageState extends State<ItineraryPage> {
                             ? '${trip!.tripEndDate!.year}-${trip.tripEndDate!.month.toString().padLeft(2, '0')}-${trip.tripEndDate!.day.toString().padLeft(2, '0')}'
                             : DateTime.now().add(const Duration(days: 4)).toIso8601String().split('T').first;
 
+                        final tripState = context.read<TripBloc>().state;
+                        final preferredStart = (tripState is TripDetailLoadedState)
+                            ? (tripState.consensus?.preferredStartTime ?? '08:00')
+                            : '08:00';
+
                         context.read<ItineraryBloc>().add(
                               ItineraryGenerateRequested(
                                 tripId: widget.tripId,
@@ -480,7 +488,10 @@ class _ItineraryPageState extends State<ItineraryPage> {
                                 startDate: sDate,
                                 endDate: eDate,
                                 memberCount: trip?.members.isNotEmpty == true ? trip!.members.length : 2,
-                                constraints: {'focus': selectedFocus},
+                                constraints: {
+                                  'focus': selectedFocus,
+                                  'preferredStartTime': preferredStart,
+                                },
                               ),
                             );
                       },

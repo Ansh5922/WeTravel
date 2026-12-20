@@ -28,8 +28,20 @@ class AiInsightsPage extends StatefulWidget {
 
 class _AiInsightsPageState extends State<AiInsightsPage> {
   String? _selectedTravelStyle;
+  String? _selectedStartTime;
 
   final List<String> _travelStyles = const ['Relaxed', 'Adventurous', 'Cultural', 'Balanced'];
+  final List<String> _startTimePresets = const ['06:00', '07:00', '08:00', '09:00', '10:00'];
+
+  String _formatTimeLabel(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return hhmm;
+    final h = int.tryParse(parts[0]) ?? 8;
+    final m = int.tryParse(parts[1]) ?? 0;
+    final period = h >= 12 ? 'PM' : 'AM';
+    final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
+    return '$h12:${m.toString().padLeft(2, '0')} $period';
+  }
 
   @override
   void initState() {
@@ -61,12 +73,14 @@ class _AiInsightsPageState extends State<AiInsightsPage> {
 
         final dominantStyle = consensus?.dominantTravelStyle ?? 'Relaxed';
         final currentStyle = _selectedTravelStyle ?? dominantStyle;
+        final currentStartTime = _selectedStartTime ?? (consensus?.preferredStartTime ?? '08:00');
         final pace = consensus?.majorityPace ?? 'Moderate';
         final budget = consensus?.budgetDisplay ?? '₹2,500 / day';
 
         final List<Map<String, dynamic>> keyPreferences = [
           {'label': 'Dominant Style: $dominantStyle', 'checked': true},
           {'label': 'Pace Preference: $pace pace', 'checked': true},
+          {'label': 'Daily Start Time: ${_formatTimeLabel(currentStartTime)}', 'checked': true},
           {'label': 'Budget Goal: $budget', 'checked': true},
           if (consensus != null && consensus.dietaryRestrictions.isNotEmpty)
             {
@@ -365,6 +379,145 @@ class _AiInsightsPageState extends State<AiInsightsPage> {
                                       color: isSelected
                                           ? Colors.white
                                           : const Color(0xFF004E64),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // ── 2b. Daily Start Time Selector ─────────────────────
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFFE2E8F0).withValues(alpha: 0.7),
+                          width: 1.0,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0F172A).withValues(alpha: 0.025),
+                            blurRadius: 10,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFDEF2F1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.schedule_rounded,
+                                    color: Color(0xFF004E64),
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Daily Start Time',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    Text(
+                                      'Itineraries will begin each day at ${_formatTimeLabel(currentStartTime)}',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () async {
+                                  final parts = currentStartTime.split(':');
+                                  final initTime = TimeOfDay(
+                                    hour: int.tryParse(parts[0]) ?? 8,
+                                    minute: int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0,
+                                  );
+                                  final picked = await showTimePicker(
+                                    context: context,
+                                    initialTime: initTime,
+                                  );
+                                  if (picked != null && context.mounted) {
+                                    final formatted =
+                                        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                                    setState(() => _selectedStartTime = formatted);
+                                    context.read<TripBloc>().add(
+                                          TripUpdateConsensusRequested(
+                                            tripId: widget.tripId,
+                                            preferredStartTime: formatted,
+                                          ),
+                                        );
+                                  }
+                                },
+                                icon: const Icon(Icons.edit_outlined, size: 15, color: Color(0xFF004E64)),
+                                label: Text(
+                                  'Custom',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF004E64),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _startTimePresets.map((timeStr) {
+                              final isSel = currentStartTime == timeStr;
+                              return GestureDetector(
+                                onTap: () {
+                                  setState(() => _selectedStartTime = timeStr);
+                                  context.read<TripBloc>().add(
+                                        TripUpdateConsensusRequested(
+                                          tripId: widget.tripId,
+                                          preferredStartTime: timeStr,
+                                        ),
+                                      );
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: isSel ? const Color(0xFF004E64) : Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: isSel ? const Color(0xFF004E64) : const Color(0xFFCBD5E1),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _formatTimeLabel(timeStr),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12.5,
+                                      fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+                                      color: isSel ? Colors.white : const Color(0xFF004E64),
                                     ),
                                   ),
                                 ),

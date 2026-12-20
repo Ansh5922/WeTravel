@@ -65,6 +65,40 @@ def _build_data_sources(transport: dict, hotel: dict) -> dict:
     }
 
 
+def _normalize_catalog_places(places: list[dict], destination: str) -> list[dict]:
+    """Normalize VectorDB/Gemini place dicts into scheduler activity dicts."""
+    normalized = []
+    for item in places or []:
+        if not isinstance(item, dict) or not item.get("name"):
+            continue
+        normalized.append({
+            "name": item["name"],
+            "duration_hrs": float(item.get("duration_hrs") or 2.0),
+            "cost": float(item.get("estimated_cost") if item.get("estimated_cost") is not None else item.get("cost", 200)),
+            "category": str(item.get("category") or "sightseeing").lower(),
+            "best_time_slot": str(item.get("best_time_slot") or "any").lower(),
+            "trip_modes": [str(m).lower() for m in (item.get("trip_modes") or [])],
+            "description": item.get("description") or f"Explore {item['name']} in {destination}.",
+            "location": item.get("location") or destination,
+        })
+    return normalized
+
+
+def _parse_start_minutes(start_time_str: str) -> int:
+    """Parse 'HH:MM' into minutes since midnight, clamped between 05:00 and 13:00."""
+    try:
+        parts = str(start_time_str or "08:00").strip()[:5].split(":")
+        mins = int(parts[0]) * 60 + int(parts[1])
+        return max(5 * 60, min(mins, 13 * 60))
+    except Exception:
+        return 8 * 60
+
+
+def _fmt_minutes(total_mins: int) -> str:
+    total_mins = max(0, min(total_mins, 23 * 60 + 45))
+    return f"{total_mins // 60:02d}:{total_mins % 60:02d}"
+
+
 def build_itinerary(
     *,
     variant_type: str,
@@ -77,14 +111,23 @@ def build_itinerary(
     pace: str = "moderate",
     travel_style: str = "moderate",
     constraints: dict = None,
+    destination_places: list[dict] | None = None,
+    preferred_start_time: str = "08:00",
 ) -> dict:
     # Build a day-by-day itinerary variant given transport, hotel, and preferences
     constraints = constraints or {}
     num_days = (end_date - start_date).days
     dest_key = _normalize_dest_key(destination)
-    activities = ACTIVITY_CATALOG.get(dest_key, ACTIVITY_CATALOG["default"])
+
+    if destination_places:
+        activities = _normalize_catalog_places(destination_places, destination)
+    else:
+        raw_cat = ACTIVITY_CATALOG.get(dest_key, ACTIVITY_CATALOG["default"])
+        activities = _normalize_catalog_places(raw_cat, destination)
+
     activities_filtered = _filter_activities(activities, travel_style, budget_per_person)
     n_per_day = PACE_SLOTS.get(pace, 3)
+    day_start_mins = _parse_start_minutes(preferred_start_time)
 
     days = []
     total_cost = 0.0
@@ -132,22 +175,28 @@ def build_itinerary(
                 activity_idx += 1
 
         elif day_num == num_days:
+            morning_start = _fmt_minutes(day_start_mins)
+            morning_end_mins = min(day_start_mins + 150, 12 * 60 + 30)
+            morning_end = _fmt_minutes(morning_end_mins)
+            checkout_start = _fmt_minutes(max(morning_end_mins + 15, 11 * 60))
+            checkout_end = _fmt_minutes(max(morning_end_mins + 60, 11 * 60 + 45))
+
+            if activities_filtered:
+                morning = activities_filtered[activity_idx % len(activities_filtered)]
+                items.append(_make_activity_item(morning, morning_start, morning_end))
+                total_cost += morning["cost"]
+                activity_idx += 1
+
             items.append({
                 "activityName": f"Hotel Checkout: {hotel['hotelName']}",
                 "location": hotel["hotelName"],
-                "timeSlot": "10:00", "startTime": "10:00", "endTime": "11:00",
+                "timeSlot": checkout_start, "startTime": checkout_start, "endTime": checkout_end,
                 "transitMode": None, "estimatedCost": 0,
                 "apiSource": hotel.get("source"), "rawApiData": None, "bookingRef": hotel["hotelId"],
                 "description": "Check out and collect luggage.",
             })
 
-            if activities_filtered:
-                morning = activities_filtered[activity_idx % len(activities_filtered)]
-                items.append(_make_activity_item(morning, "07:00", "09:30"))
-                total_cost += morning["cost"]
-                activity_idx += 1
-
-            return_dep = "14:00"
+            return_dep = _fmt_minutes(max(morning_end_mins + 120, 14 * 60))
             items.append({
                 "activityName": f"Return Journey: {destination} → Home",
                 "description": f"Return {transport.get('duration', 'N/A')} journey back home.",
@@ -158,12 +207,15 @@ def build_itinerary(
                 "bookingRef": transport.get("trainNumber") or transport.get("busOperator", ""),
                 "apiSource": transport.get("source", "mock"),
                 "rawApiData": None,
-                "description": "Return journey.",
             })
             total_cost += _get_transport_fare(transport, travel_style)
 
         else:
-            time_slots = _generate_time_slots(n_per_day)
+            time_slots = _generate_time_slots(n_per_day, preferred_start_time)
+            lunch_start_mins = max(day_start_mins + 210, 13 * 60)
+            lunch_start = _fmt_minutes(lunch_start_mins)
+            lunch_end = _fmt_minutes(lunch_start_mins + 60)
+
             for slot_start, slot_end in time_slots:
                 if activities_filtered:
                     act = activities_filtered[activity_idx % len(activities_filtered)]
@@ -177,7 +229,7 @@ def build_itinerary(
                 "activityName": "Meals (Breakfast + Lunch + Dinner)",
                 "description": "Local dining exploring regional cuisine.",
                 "location": destination,
-                "timeSlot": "13:00", "startTime": "13:00", "endTime": "14:00",
+                "timeSlot": lunch_start, "startTime": lunch_start, "endTime": lunch_end,
                 "transitMode": None, "estimatedCost": 500,
                 "bookingRef": None, "apiSource": None, "rawApiData": None,
             })
@@ -188,6 +240,7 @@ def build_itinerary(
     data_sources = _build_data_sources(transport, hotel)
     merged_constraints = dict(constraints or {})
     merged_constraints["dataSources"] = data_sources
+    merged_constraints["preferredStartTime"] = _fmt_minutes(day_start_mins)
 
     return {
         "variantType": variant_type,
@@ -209,6 +262,8 @@ def generate_variants(
     hotels: list,
     group_stats: dict,
     member_count: int,
+    destination_places: list[dict] | None = None,
+    preferred_start_time: str = "08:00",
 ) -> list[dict]:
     # Generate up to five distinct itinerary variants covering various budgets and styles
     budget_avg  = _extract_budget(group_stats, "avg", 2000)
@@ -234,6 +289,7 @@ def generate_variants(
             variant_type="optimal", start_date=start_date, end_date=end_date,
             destination=destination, transport=best_train, hotel=best_hotel,
             budget_per_person=budget_avg, pace=pace, travel_style=style,
+            destination_places=destination_places, preferred_start_time=preferred_start_time,
         ))
 
     if best_train and premium_hotel:
@@ -242,6 +298,7 @@ def generate_variants(
             destination=destination, transport=best_train, hotel=premium_hotel,
             budget_per_person=budget_avg * 1.2, pace=pace, travel_style=style,
             constraints={"budget_increase_pct": 20},
+            destination_places=destination_places, preferred_start_time=preferred_start_time,
         ))
 
     if best_train and best_hotel:
@@ -250,6 +307,7 @@ def generate_variants(
             destination=destination, transport=best_train, hotel=best_hotel,
             budget_per_person=budget_avg, pace=pace, travel_style=style,
             constraints={"extra_days": 2},
+            destination_places=destination_places, preferred_start_time=preferred_start_time,
         ))
 
     if night_train:
@@ -260,6 +318,7 @@ def generate_variants(
                 destination=destination, transport=night_train, hotel=night_hotel,
                 budget_per_person=budget_avg, pace="fast", travel_style=style,
                 constraints={"overnight_journey": True},
+                destination_places=destination_places, preferred_start_time=preferred_start_time,
             ))
 
     if cheap_train and budget_hotel:
@@ -268,6 +327,7 @@ def generate_variants(
             destination=destination, transport=cheap_train, hotel=budget_hotel,
             budget_per_person=budget_min, pace="slow", travel_style=style,
             constraints={"budget_mode": True},
+            destination_places=destination_places, preferred_start_time=preferred_start_time,
         ))
 
     return variants
@@ -325,42 +385,64 @@ def _normalize_dest_key(dest: str) -> str:
 
 
 def _filter_activities(activities: list, style: str, budget: float) -> list:
-    # Filter and prioritize activities matching style preference and daily budget constraint
-    if style == "adventure":
-        order = ["adventure", "sightseeing", "culture", "leisure", "food"]
-    elif style == "luxury":
-        order = ["leisure", "culture", "sightseeing", "food", "adventure"]
+    # Filter and prioritize activities matching style/trip_modes and budget constraint
+    style_lower = (style or "balanced").lower()
+    if "adventur" in style_lower:
+        order = ["adventure", "outdoor", "sightseeing", "culture", "leisure", "food", "shopping", "spiritual"]
+        target_mode = "adventurous"
+    elif "relax" in style_lower or "luxury" in style_lower:
+        order = ["leisure", "culture", "sightseeing", "food", "shopping", "spiritual", "outdoor", "adventure"]
+        target_mode = "relaxed"
+    elif "cultur" in style_lower:
+        order = ["culture", "spiritual", "sightseeing", "food", "shopping", "leisure", "outdoor", "adventure"]
+        target_mode = "cultural"
     else:
-        order = ["sightseeing", "culture", "outdoor", "food", "adventure", "leisure"]
+        order = ["sightseeing", "culture", "outdoor", "food", "leisure", "adventure", "spiritual", "shopping"]
+        target_mode = "balanced"
 
-    sorted_acts = sorted(activities, key=lambda a: order.index(a["category"]) if a["category"] in order else 99)
-    return [a for a in sorted_acts if a["cost"] <= budget * 0.15]
+    def _sort_key(a: dict) -> tuple[int, int]:
+        modes = a.get("trip_modes") or []
+        mode_match = 0 if (target_mode in modes or "balanced" in modes) else 1
+        cat_rank = order.index(a["category"]) if a["category"] in order else 99
+        return (mode_match, cat_rank)
+
+    sorted_acts = sorted(activities, key=_sort_key)
+    affordable = [a for a in sorted_acts if a["cost"] <= max(budget * 0.45, 500)]
+    return affordable if affordable else sorted_acts
 
 
-def _generate_time_slots(n: int) -> list[tuple[str, str]]:
-    # Generate activity start and end time windows based on daily pace count
-    slots_map = {
-        1: [("09:00", "14:00")],
-        2: [("08:00", "11:00"), ("15:00", "18:00")],
-        3: [("07:00", "10:00"), ("11:00", "14:00"), ("16:00", "19:00")],
-        4: [("06:30", "09:00"), ("10:00", "12:30"), ("14:00", "16:30"), ("17:30", "19:30")],
-    }
-    return slots_map.get(n, slots_map[3])
+def _generate_time_slots(n: int, preferred_start_time: str = "08:00") -> list[tuple[str, str]]:
+    # Dynamically generate activity start and end time windows starting from the group's chosen start time
+    start_mins = _parse_start_minutes(preferred_start_time)
+    n = max(1, min(n, 4))
+
+    slot_duration = {1: 240, 2: 180, 3: 150, 4: 120}[n]
+    gap = 45 if n >= 3 else 60
+    slots: list[tuple[str, str]] = []
+    cur = start_mins
+
+    for idx in range(n):
+        end = cur + slot_duration
+        slots.append((_fmt_minutes(cur), _fmt_minutes(end)))
+        # Add slightly longer midday lunch break after the first/second morning slot
+        next_gap = 75 if (idx == 0 and n >= 2 and end >= 12 * 60) else gap
+        cur = end + next_gap
+    return slots
 
 
 def _make_activity_item(act: dict, start: str, end: str) -> dict:
     # Create a standardized itinerary activity dictionary
     return {
         "activityName": act["name"],
-        "description": f"{act['category'].capitalize()} activity.",
-        "location": None,
+        "description": act.get("description") or f"{act['category'].capitalize()} activity.",
+        "location": act.get("location"),
         "timeSlot": start,
         "startTime": start,
         "endTime": end,
         "transitMode": None,
         "estimatedCost": act["cost"],
         "bookingRef": None,
-        "apiSource": None,
+        "apiSource": "vectordb",
         "rawApiData": None,
     }
 

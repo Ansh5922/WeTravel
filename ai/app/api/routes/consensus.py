@@ -9,10 +9,10 @@ router = APIRouter(prefix="/api/ai", tags=["Group Consensus"])
 
 # Compute and save the group consensus preference vector
 @router.post("/consensus/group-preference", response_model=GroupPreferenceResponse)
-def handle_compute_group_preference(
+async def handle_compute_group_preference(
     payload: GroupPreferenceRequest,
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     # Compute and save the group consensus preference vector
-    return compute_group_preference(payload=payload, db=db)
+    return await compute_group_preference(payload=payload, db=db)

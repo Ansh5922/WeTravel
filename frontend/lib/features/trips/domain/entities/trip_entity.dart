@@ -52,6 +52,8 @@ class TripGroupMemberEntity extends Equatable {
 class TripEntity extends Equatable {
   final String id;
   final String name;
+  final String? origin;
+  final String? destination;
   final String createdBy;
   final String status; // 'planning' | 'ongoing' | 'completed'
   final DateTime? tripStartDate;
@@ -63,6 +65,8 @@ class TripEntity extends Equatable {
   const TripEntity({
     required this.id,
     required this.name,
+    this.origin,
+    this.destination,
     required this.createdBy,
     required this.status,
     this.tripStartDate,
@@ -76,6 +80,8 @@ class TripEntity extends Equatable {
   List<Object?> get props => [
         id,
         name,
+        origin,
+        destination,
         createdBy,
         status,
         tripStartDate,
@@ -92,6 +98,7 @@ class GroupConsensusEntity extends Equatable {
   final String? computedBudgetRange;
   final List<String> hardConstraints;
   final bool isLockedByAdmin;
+  final String preferredStartTime;
   final Map<String, dynamic>? groupStats;
 
   const GroupConsensusEntity({
@@ -100,6 +107,7 @@ class GroupConsensusEntity extends Equatable {
     this.computedBudgetRange,
     this.hardConstraints = const [],
     this.isLockedByAdmin = false,
+    this.preferredStartTime = '08:00',
     this.groupStats,
   });
 

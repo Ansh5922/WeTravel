@@ -41,6 +41,7 @@ class TripBloc extends Bloc<TripEvent, TripState> {
     on<GroupConsensusRequested>(_onGroupConsensusRequested);
     on<TripRemoveMemberRequested>(_onTripRemoveMemberRequested);
     on<TripAssignRoleRequested>(_onTripAssignRoleRequested);
+    on<TripUpdateConsensusRequested>(_onTripUpdateConsensusRequested);
   }
 
   Future<void> _onTripsFetchRequested(
@@ -102,6 +103,8 @@ class TripBloc extends Bloc<TripEvent, TripState> {
     try {
       final trip = await createTripUseCase(
         name: event.name,
+        origin: event.origin,
+        destination: event.destination,
         tripStartDate: event.tripStartDate,
         tripEndDate: event.tripEndDate,
         coverImageUrl: event.coverImageUrl,
@@ -241,6 +244,30 @@ class TripBloc extends Bloc<TripEvent, TripState> {
     } catch (e) {
       debugPrint('[TRIP_BLOC] 💥 Unexpected Assign Role Error: $e');
       emit(TripErrorState(message: 'Failed to update member role: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onTripUpdateConsensusRequested(
+    TripUpdateConsensusRequested event,
+    Emitter<TripState> emit,
+  ) async {
+    debugPrint('[TRIP_BLOC] ⏰ Event: TripUpdateConsensusRequested (tripId: ${event.tripId}, startTime: ${event.preferredStartTime})');
+
+    try {
+      final updatedConsensus = await createTripUseCase.repository.updateGroupConsensus(
+        tripId: event.tripId,
+        preferredStartTime: event.preferredStartTime,
+        origin: event.origin,
+        destination: event.destination,
+      );
+      if (state is TripDetailLoadedState) {
+        final current = state as TripDetailLoadedState;
+        emit(TripDetailLoadedState(trip: current.trip, consensus: updatedConsensus));
+      }
+    } on ServerException catch (e) {
+      debugPrint('[TRIP_BLOC] ❌ Update Consensus Error: ${e.message}');
+    } catch (e) {
+      debugPrint('[TRIP_BLOC] 💥 Unexpected Update Consensus Error: $e');
     }
   }
 }

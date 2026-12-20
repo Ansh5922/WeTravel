@@ -10,12 +10,16 @@ class TripRepositoryImpl implements TripRepository {
   @override
   Future<TripEntity> createTrip({
     required String name,
+    String? origin,
+    String? destination,
     DateTime? tripStartDate,
     DateTime? tripEndDate,
     String? coverImageUrl,
   }) {
     return remoteDataSource.createTrip(
       name: name,
+      origin: origin,
+      destination: destination,
       tripStartDate: tripStartDate,
       tripEndDate: tripEndDate,
       coverImageUrl: coverImageUrl,
@@ -59,6 +63,21 @@ class TripRepositoryImpl implements TripRepository {
   @override
   Future<GroupConsensusEntity> getGroupConsensus(String tripId) {
     return remoteDataSource.getGroupConsensus(tripId);
+  }
+
+  @override
+  Future<GroupConsensusEntity> updateGroupConsensus({
+    required String tripId,
+    String? preferredStartTime,
+    String? origin,
+    String? destination,
+  }) {
+    return remoteDataSource.updateGroupConsensus(
+      tripId: tripId,
+      preferredStartTime: preferredStartTime,
+      origin: origin,
+      destination: destination,
+    );
   }
 
   @override

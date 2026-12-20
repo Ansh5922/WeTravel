@@ -123,6 +123,8 @@ model Friendship {
 model TripGroup {
   id                    String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                  String     @db.VarChar(150)
+  origin                String?    @db.VarChar(150)
+  destination           String?    @db.VarChar(150)
   coverImageUrl         String?    @map("cover_image_url") @db.Text
   createdBy             String     @map("created_by") @db.Uuid
   status                TripStatus @default(planning)
@@ -164,7 +166,10 @@ model GroupConsensusProfile {
   groupId              String   @unique @map("group_id") @db.Uuid
   groupStats           Json?    @map("group_stats")           // Full human-readable stats: budget/pace/dietary/styles/climate/age
   computedBudgetRange  Json?    @map("computed_budget_range") // Kept for backward compat; also lives in groupStats
-  hardConstraints      Json?    @map("hard_constraints")      // Admin overrides
+  hardConstraints      Json?     @map("hard_constraints")      // Admin overrides
+  preferredStartTime   String?   @default("08:00") @map("preferred_start_time") @db.VarChar(10)
+  cachedTravelData     Json?     @map("cached_travel_data")    // Pre-fetched trains/buses/hotels
+  travelDataUpdatedAt  DateTime? @map("travel_data_updated_at") @db.Timestamptz
   consensusVector      Unsupported("vector(384)")? @map("consensus_vector")
   lastEditedBy         String?  @map("last_edited_by") @db.Uuid
   isLockedByAdmin      Boolean  @default(false) @map("is_locked_by_admin")
@@ -250,7 +255,12 @@ model DestinationCatalog {
   name              String                     @db.VarChar(150)
   state             String?                    @db.VarChar(100)
   country           String?                    @db.VarChar(100)
+  region            String?                    @db.VarChar(50)
+  aliases           Json?
   tags              Json?
+  places            Json?
+  popularFor        String?                    @map("popular_for") @db.Text
+  bestSeason        String?                    @map("best_season") @db.VarChar(100)
   climateType       String?                    @map("climate_type") @db.VarChar(50)
   avgDailyCost      Decimal?                   @map("avg_daily_cost") @db.Decimal(10, 2)
   destinationVector Unsupported("vector(384)")? @map("destination_vector")

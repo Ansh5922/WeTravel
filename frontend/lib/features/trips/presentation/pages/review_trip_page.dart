@@ -62,6 +62,8 @@ class _ReviewTripPageState extends State<ReviewTripPage> {
     context.read<TripBloc>().add(
           TripCreateRequested(
             name: _draft.destination,
+            origin: _draft.origin.isNotEmpty ? _draft.origin : null,
+            destination: _draft.destination,
             tripStartDate: _draft.startDate,
             tripEndDate: _draft.endDate,
             coverImageUrl: _draft.coverImageUrl,

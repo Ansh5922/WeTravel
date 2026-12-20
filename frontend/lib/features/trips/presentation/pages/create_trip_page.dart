@@ -26,6 +26,7 @@ class CreateTripPage extends StatefulWidget {
 }
 
 class _CreateTripPageState extends State<CreateTripPage> {
+  final TextEditingController _originController = TextEditingController();
   final TextEditingController _destinationController = TextEditingController();
   final FocusNode _destinationFocusNode = FocusNode();
 
@@ -61,6 +62,7 @@ class _CreateTripPageState extends State<CreateTripPage> {
 
     if (widget.initialDraft != null) {
       final draft = widget.initialDraft!;
+      _originController.text = draft.origin;
       _destinationController.text = draft.destination;
       _startDate = draft.startDate;
       _endDate = draft.endDate;
@@ -77,6 +79,7 @@ class _CreateTripPageState extends State<CreateTripPage> {
   @override
   void dispose() {
     _placesDebounceTimer?.cancel();
+    _originController.dispose();
     _destinationController.dispose();
     _destinationFocusNode.dispose();
     super.dispose();
@@ -284,6 +287,7 @@ class _CreateTripPageState extends State<CreateTripPage> {
         : _selectedTripType;
 
     final draft = TripReviewDraft(
+      origin: _originController.text.trim(),
       destination: destination,
       startDate: _startDate,
       endDate: _endDate,
@@ -551,6 +555,67 @@ class _CreateTripPageState extends State<CreateTripPage> {
                   // ── Destination Autofill Suggestions ──────────────────────
                   const SizedBox(height: 8),
                   _buildDestinationSuggestions(),
+
+                  const SizedBox(height: 14),
+
+                  // ── Starting From (Origin City) ───────────────────────────
+                  Container(
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFFE2E8F0),
+                        width: 1.0,
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFDEF2F1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.flight_takeoff_rounded,
+                              color: Color(0xFF004E64),
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _originController,
+                            textInputAction: TextInputAction.next,
+                            style: GoogleFonts.inter(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF1E293B),
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Starting from (e.g. Delhi, Mumbai) — optional',
+                              hintStyle: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: const Color(0xFF94A3B8),
+                                fontWeight: FontWeight.w400,
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
                   const SizedBox(height: 20),
 

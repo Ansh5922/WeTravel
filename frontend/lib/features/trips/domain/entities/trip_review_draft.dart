@@ -8,6 +8,7 @@ import 'trip_member.dart';
 /// - `coverImageUrl`: coverImageUrl
 /// - Invites: friends (`friendId`), email (`email`), whatsapp (`phone`)
 class TripReviewDraft {
+  final String origin;
   final String destination;
   final DateTime startDate;
   final DateTime endDate;
@@ -20,6 +21,7 @@ class TripReviewDraft {
   final String? createdTripId;
 
   const TripReviewDraft({
+    this.origin = '',
     this.destination = '',
     required this.startDate,
     required this.endDate,

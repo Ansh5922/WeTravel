@@ -1,10 +1,15 @@
 import math
+import asyncio
+from datetime import date, datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 from app.repositories.consensus_repository import (
     fetch_member_vectors,
     fetch_member_profiles,
+    fetch_trip_route_info,
+    save_cached_travel_data,
     save_consensus,
 )
+from app.services import travel_api_service as travel
 
 BUDGET_MAP = {
     "backpacker": (0,    500,   250),
@@ -198,7 +203,7 @@ def _compute_climate_sensitivities(profiles: list[dict]) -> dict:
     }
 
 
-def compute_and_save_group_preference(
+async def compute_and_save_group_preference(
     db: Session,
     group_id: str,
     member_ids: list[str],
@@ -207,11 +212,14 @@ def compute_and_save_group_preference(
     vectors = fetch_member_vectors(db, member_ids)
     profiles = fetch_member_profiles(db, member_ids)
     group_vector = _compute_group_vector(vectors) if vectors else None
+    route_info = fetch_trip_route_info(db, group_id)
 
+    budget_stats = _compute_budget_stats(profiles)
     group_stats = {
         "member_count":         len(member_ids),
         "profiles_found":       len(profiles),
-        "budget":               _compute_budget_stats(profiles),
+        "preferred_start_time": route_info.get("preferred_start_time") or "08:00",
+        "budget":               budget_stats,
         "pace":                 _compute_pace_stats(profiles),
         "age":                  _compute_age_stats(profiles),
         "travel_styles":        _compute_travel_styles(profiles),
@@ -222,12 +230,49 @@ def compute_and_save_group_preference(
 
     save_consensus(db, group_id, group_vector, group_stats)
 
+    # Pre-fetch trains/buses/hotels right when consensus is prepared so itinerary generation is instant
+    prefetched = False
+    origin = (route_info.get("origin") or "").strip()
+    destination = (route_info.get("destination") or "").strip()
+    if origin and destination:
+        start_str = route_info.get("start_date") or (date.today() + timedelta(days=7)).isoformat()
+        end_str = route_info.get("end_date") or (date.fromisoformat(start_str) + timedelta(days=3)).isoformat()
+        if end_str <= start_str:
+            end_str = (date.fromisoformat(start_str) + timedelta(days=3)).isoformat()
+
+        dep_fmt = start_str.replace("-", "")
+        budget_avg = float(budget_stats.get("group_avg") or 2000)
+        try:
+            trains, buses, hotels = await asyncio.gather(
+                travel.fetch_trains(origin, destination, dep_fmt),
+                travel.fetch_buses(origin, destination, dep_fmt),
+                travel.fetch_hotels(destination, start_str, end_str, max(len(member_ids), 1), budget_avg),
+            )
+            save_cached_travel_data(
+                db,
+                group_id,
+                {
+                    "origin": origin,
+                    "destination": destination,
+                    "start_date": start_str,
+                    "end_date": end_str,
+                    "trains": trains,
+                    "buses": buses,
+                    "hotels": hotels,
+                    "fetched_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+            prefetched = True
+        except Exception as exc:
+            print(f"[GroupPreference] Non-fatal travel pre-fetch error for {group_id}: {exc}")
+
     return {
-        "group_id":         group_id,
-        "members_computed": len(vectors),
+        "group_id":          group_id,
+        "members_computed":  len(vectors),
         "vector_dimensions": len(group_vector) if group_vector else 0,
         "message": (
             f"Group preference computed: {len(profiles)} profile(s) found, "
-            f"{len(vectors)} embedding(s) averaged."
+            f"{len(vectors)} embedding(s) averaged"
+            + (", travel options pre-fetched." if prefetched else ".")
         ),
     }

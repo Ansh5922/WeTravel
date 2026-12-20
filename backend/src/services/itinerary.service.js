@@ -26,13 +26,25 @@ const getAdminMember = async (userId, groupId) => {
 const generateItineraries = async (userId, tripId, { origin, destination, startDate, endDate, memberCount, constraints = {} }) => {
   await getAdminMember(userId, tripId);
 
-  if (!origin || !destination || !startDate || !endDate) {
+  const trip = await prisma.tripGroup.findUnique({ where: { id: tripId } });
+  const resolvedOrigin = (origin || trip?.origin || '').trim();
+  const resolvedDest = (destination || trip?.destination || '').trim();
+  const resolvedStart = startDate || (trip?.tripStartDate ? trip.tripStartDate.toISOString().slice(0, 10) : '');
+  const resolvedEnd = endDate || (trip?.tripEndDate ? trip.tripEndDate.toISOString().slice(0, 10) : '');
+
+  if (!resolvedOrigin || !resolvedDest || !resolvedStart || !resolvedEnd) {
     throw Object.assign(new Error('origin, destination, startDate, and endDate are required.'), { statusCode: 400 });
   }
 
-  // Fetch group consensus for budget/pace from DB
+  // Fetch group consensus for budget/pace/startTime from DB
   const consensus = await prisma.groupConsensusProfile.findUnique({ where: { groupId: tripId } });
   const groupStats = consensus?.groupStats || {};
+  const preferredStartTime =
+    constraints?.preferredStartTime ||
+    constraints?.preferred_start_time ||
+    consensus?.preferredStartTime ||
+    groupStats?.preferred_start_time ||
+    '08:00';
 
   const token = makeInternalToken();
   try {
@@ -40,13 +52,13 @@ const generateItineraries = async (userId, tripId, { origin, destination, startD
       `${AI_URL()}/api/ai/itinerary/generate`,
       {
         group_id: tripId,
-        origin,
-        destination,
-        start_date: startDate,
-        end_date: endDate,
+        origin: resolvedOrigin,
+        destination: resolvedDest,
+        start_date: resolvedStart,
+        end_date: resolvedEnd,
         member_count: memberCount || 2,
-        group_stats: groupStats,
-        constraints,
+        group_stats: { ...groupStats, preferred_start_time: preferredStartTime },
+        constraints: { ...constraints, preferred_start_time: preferredStartTime },
       },
       { headers: { Authorization: `Bearer ${token}` }, timeout: 120000 },
     );
