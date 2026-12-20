@@ -47,6 +47,8 @@ class TripModel extends TripEntity {
   const TripModel({
     required super.id,
     required super.name,
+    super.origin,
+    super.destination,
     required super.createdBy,
     required super.status,
     super.tripStartDate,
@@ -86,6 +88,8 @@ class TripModel extends TripEntity {
     return TripModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? 'Untitled Trip',
+      origin: json['origin']?.toString(),
+      destination: json['destination']?.toString(),
       createdBy: json['createdBy']?.toString() ?? '',
       status: json['status']?.toString() ?? 'planning',
       tripStartDate: startDate,
@@ -104,6 +108,7 @@ class GroupConsensusModel extends GroupConsensusEntity {
     super.computedBudgetRange,
     super.hardConstraints,
     super.isLockedByAdmin,
+    super.preferredStartTime,
     super.groupStats,
   });
 
@@ -138,12 +143,17 @@ class GroupConsensusModel extends GroupConsensusEntity {
       }
     }
 
+    final startTimeStr = json['preferredStartTime']?.toString() ??
+        stats?['preferred_start_time']?.toString() ??
+        '08:00';
+
     return GroupConsensusModel(
       id: json['id']?.toString() ?? '',
       groupId: json['groupId']?.toString() ?? '',
       computedBudgetRange: budgetStr,
       hardConstraints: constraintsList,
       isLockedByAdmin: json['isLockedByAdmin'] == true,
+      preferredStartTime: startTimeStr.isNotEmpty ? startTimeStr : '08:00',
       groupStats: stats,
     );
   }

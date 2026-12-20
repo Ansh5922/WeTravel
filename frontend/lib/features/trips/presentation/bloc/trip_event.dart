@@ -27,19 +27,23 @@ class TripDetailsRequested extends TripEvent {
 
 class TripCreateRequested extends TripEvent {
   final String name;
+  final String? origin;
+  final String? destination;
   final DateTime? tripStartDate;
   final DateTime? tripEndDate;
   final String? coverImageUrl;
 
   const TripCreateRequested({
     required this.name,
+    this.origin,
+    this.destination,
     this.tripStartDate,
     this.tripEndDate,
     this.coverImageUrl,
   });
 
   @override
-  List<Object?> get props => [name, tripStartDate, tripEndDate, coverImageUrl];
+  List<Object?> get props => [name, origin, destination, tripStartDate, tripEndDate, coverImageUrl];
 }
 
 class TripInviteMemberRequested extends TripEvent {
@@ -107,4 +111,21 @@ class TripAssignRoleRequested extends TripEvent {
 
   @override
   List<Object?> get props => [tripId, userId, role];
+}
+
+class TripUpdateConsensusRequested extends TripEvent {
+  final String tripId;
+  final String? preferredStartTime;
+  final String? origin;
+  final String? destination;
+
+  const TripUpdateConsensusRequested({
+    required this.tripId,
+    this.preferredStartTime,
+    this.origin,
+    this.destination,
+  });
+
+  @override
+  List<Object?> get props => [tripId, preferredStartTime, origin, destination];
 }

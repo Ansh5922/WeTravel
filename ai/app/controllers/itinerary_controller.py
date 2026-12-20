@@ -33,6 +33,7 @@ async def handle_generate_itinerary(
     db: Session,
 ) -> ItineraryGenerateResponse:
     itineraries = await itinerary_service.generate_itineraries(
+        db=db,
         group_id=payload.group_id,
         origin=payload.origin,
         destination=payload.destination,

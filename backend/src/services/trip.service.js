@@ -296,7 +296,19 @@ const updateConsensus = async (userId, tripId, data) => {
     err.statusCode = 403;
     throw err;
   }
-  return tripRepository.upsertConsensus(tripId, userId, data);
+  const updated = await tripRepository.upsertConsensus(tripId, userId, data);
+
+  // If origin/destination changed or no cached travel data exists yet, refresh consensus + travel pre-fetch
+  if (data.origin !== undefined || data.destination !== undefined || !updated.cachedTravelData) {
+    const trip = await tripRepository.findTripById(tripId);
+    const memberIds = (trip?.members || []).map((m) => m.userId);
+    if (memberIds.length > 0 && trip?.origin && trip?.destination) {
+      const token = makeInternalToken(userId);
+      triggerGroupPreference(tripId, memberIds, token);
+    }
+  }
+
+  return updated;
 };
 
 // ── Role Management ───────────────────────────────────────────────────────────

@@ -1,11 +1,16 @@
 import asyncio
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from typing import Optional
+from sqlalchemy.orm import Session
 from app.services import travel_api_service as travel
 from app.services import scheduler_service as scheduler
+from app.services.destination_vector_service import resolve_destination_places
+from app.repositories.consensus_repository import fetch_trip_route_info, save_cached_travel_data
 
 
 async def generate_itineraries(
     *,
+    db: Optional[Session] = None,
     group_id: str,
     origin: str,
     destination: str,
@@ -15,7 +20,7 @@ async def generate_itineraries(
     group_stats: dict,
     constraints: dict,
 ) -> list[dict]:
-    # Orchestrate parallel travel data fetching and multi-variant itinerary generation
+    # Orchestrate VectorDB place lookup, cached travel retrieval, and multi-variant itinerary generation
     s_date = date.fromisoformat(start_date)
     e_date = date.fromisoformat(end_date)
 
@@ -25,18 +30,68 @@ async def generate_itineraries(
     dep_date_fmt = s_date.strftime("%Y%m%d")
 
     budget_avg = _safe_float(
-        (group_stats or {}).get("budget", {}).get("group_avg") or
         (group_stats or {}).get("budget", {}).get("group_avg"),
-        default=2000
+        default=2000,
     )
 
-    trains, buses, hotels = await asyncio.gather(
-        travel.fetch_trains(origin, destination, dep_date_fmt),
-        travel.fetch_buses(origin, destination, dep_date_fmt),
-        travel.fetch_hotels(destination, start_date, end_date, member_count, max_price_per_night=budget_avg),
+    route_info = fetch_trip_route_info(db, group_id) if db is not None else {}
+    preferred_start_time = (
+        (constraints or {}).get("preferred_start_time")
+        or (constraints or {}).get("preferredStartTime")
+        or (group_stats or {}).get("preferred_start_time")
+        or route_info.get("preferred_start_time")
+        or "08:00"
     )
 
-    print(f"[ItineraryService] Fetched {len(trains)} trains, {len(buses)} buses, {len(hotels)} hotels for {destination}")
+    # Check if trains/buses/hotels were already pre-fetched during group consensus
+    cached = route_info.get("cached_travel_data") if isinstance(route_info, dict) else None
+    cache_hit = (
+        isinstance(cached, dict)
+        and (cached.get("origin") or "").strip().lower() == origin.strip().lower()
+        and (cached.get("destination") or "").strip().lower() == destination.strip().lower()
+        and cached.get("start_date") == start_date
+        and cached.get("end_date") == end_date
+        and bool(cached.get("trains"))
+        and bool(cached.get("hotels"))
+    )
+
+    if cache_hit:
+        trains = cached["trains"]
+        buses = cached.get("buses") or []
+        hotels = cached["hotels"]
+        dest_data = await resolve_destination_places(db, destination)
+        print(f"[ItineraryService] Cache HIT for {origin} -> {destination} ({len(trains)} trains, {len(hotels)} hotels)")
+    else:
+        trains, buses, hotels, dest_data = await asyncio.gather(
+            travel.fetch_trains(origin, destination, dep_date_fmt),
+            travel.fetch_buses(origin, destination, dep_date_fmt),
+            travel.fetch_hotels(destination, start_date, end_date, member_count, max_price_per_night=budget_avg),
+            resolve_destination_places(db, destination),
+        )
+        if db is not None and trains and hotels:
+            try:
+                save_cached_travel_data(
+                    db,
+                    group_id,
+                    {
+                        "origin": origin,
+                        "destination": destination,
+                        "start_date": start_date,
+                        "end_date": end_date,
+                        "trains": trains,
+                        "buses": buses,
+                        "hotels": hotels,
+                        "fetched_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+            except Exception as exc:
+                print(f"[ItineraryService] Non-fatal cache write skipped: {exc}")
+
+    destination_places = dest_data.get("places") or []
+    print(
+        f"[ItineraryService] Resolved {len(destination_places)} places (source={dest_data.get('source')}), "
+        f"start_time={preferred_start_time}, {len(trains)} trains, {len(buses)} buses, {len(hotels)} hotels for {destination}"
+    )
 
     all_transport = trains + buses
 
@@ -54,6 +109,8 @@ async def generate_itineraries(
         hotels=hotels,
         group_stats=group_stats or {},
         member_count=member_count,
+        destination_places=destination_places,
+        preferred_start_time=preferred_start_time,
     )
 
     print(f"[ItineraryService] Generated {len(variants)} itinerary variants.")

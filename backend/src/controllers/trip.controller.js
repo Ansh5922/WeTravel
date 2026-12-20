@@ -9,11 +9,18 @@ const tripService = require('../services/trip.service');
 /** POST /api/trips */
 const createTrip = async (req, res, next) => {
   try {
-    const { name, tripStartDate, tripEndDate, coverImageUrl } = req.body;
+    const { name, origin, destination, tripStartDate, tripEndDate, coverImageUrl } = req.body;
     if (!name) {
       return res.status(400).json({ status: 'error', message: 'Trip name is required.' });
     }
-    const trip = await tripService.createTrip(req.user.id, { name, tripStartDate, tripEndDate, coverImageUrl });
+    const trip = await tripService.createTrip(req.user.id, {
+      name,
+      origin,
+      destination,
+      tripStartDate,
+      tripEndDate,
+      coverImageUrl,
+    });
     res.status(201).json({ status: 'success', message: 'Trip created. You are the admin.', data: { trip } });
   } catch (err) { next(err); }
 };
@@ -117,10 +124,13 @@ const getConsensus = async (req, res, next) => {
 /** PATCH /api/trips/:tripId/consensus  — admin only */
 const updateConsensus = async (req, res, next) => {
   try {
-    const { computedBudgetRange, hardConstraints } = req.body;
+    const { computedBudgetRange, hardConstraints, preferredStartTime, origin, destination } = req.body;
     const consensus = await tripService.updateConsensus(req.user.id, req.params.tripId, {
       computedBudgetRange,
       hardConstraints,
+      preferredStartTime,
+      origin,
+      destination,
     });
     res.status(200).json({ status: 'success', message: 'Group preference updated.', data: { consensus } });
   } catch (err) { next(err); }

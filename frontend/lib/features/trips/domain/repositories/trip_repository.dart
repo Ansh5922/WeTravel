@@ -3,6 +3,8 @@ import '../entities/trip_entity.dart';
 abstract class TripRepository {
   Future<TripEntity> createTrip({
     required String name,
+    String? origin,
+    String? destination,
     DateTime? tripStartDate,
     DateTime? tripEndDate,
     String? coverImageUrl,
@@ -24,6 +26,13 @@ abstract class TripRepository {
   Future<TripEntity> joinViaToken(String token);
 
   Future<GroupConsensusEntity> getGroupConsensus(String tripId);
+
+  Future<GroupConsensusEntity> updateGroupConsensus({
+    required String tripId,
+    String? preferredStartTime,
+    String? origin,
+    String? destination,
+  });
 
   Future<void> removeMember({
     required String tripId,

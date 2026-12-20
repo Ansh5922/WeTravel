@@ -27,11 +27,13 @@ const SAFE_USER_SELECT = {
 };
 
 /** Create a trip and add the creator as admin in a single transaction. */
-const createTrip = async (userId, { name, tripStartDate, tripEndDate, coverImageUrl }) => {
+const createTrip = async (userId, { name, origin, destination, tripStartDate, tripEndDate, coverImageUrl }) => {
   return prisma.$transaction(async (tx) => {
     const trip = await tx.tripGroup.create({
       data: {
         name,
+        origin: origin ? String(origin).trim() : null,
+        destination: destination ? String(destination).trim() : null,
         createdBy: userId,
         tripStartDate: tripStartDate ? new Date(tripStartDate) : null,
         tripEndDate:   tripEndDate   ? new Date(tripEndDate)   : null,
@@ -191,10 +193,28 @@ const findConsensus = async (groupId) => {
  * Admin can set computedBudgetRange, hardConstraints and lock the profile.
  */
 const upsertConsensus = async (groupId, lastEditedBy, data) => {
+  const { origin, destination, preferredStartTime, ...consensusFields } = data || {};
+
+  if (origin !== undefined || destination !== undefined) {
+    const tripUpdate = {};
+    if (origin !== undefined) tripUpdate.origin = origin ? String(origin).trim() : null;
+    if (destination !== undefined) tripUpdate.destination = destination ? String(destination).trim() : null;
+    await prisma.tripGroup.update({ where: { id: groupId }, data: tripUpdate });
+  }
+
+  const updatePayload = {
+    ...consensusFields,
+    lastEditedBy,
+    isLockedByAdmin: true,
+  };
+  if (preferredStartTime !== undefined) {
+    updatePayload.preferredStartTime = String(preferredStartTime).trim() || '08:00';
+  }
+
   return prisma.groupConsensusProfile.upsert({
     where:  { groupId },
-    update: { ...data, lastEditedBy, isLockedByAdmin: true },
-    create: { groupId, lastEditedBy, isLockedByAdmin: true, ...data },
+    update: updatePayload,
+    create: { groupId, ...updatePayload },
   });
 };
 

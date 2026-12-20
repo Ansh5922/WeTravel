@@ -120,3 +120,49 @@ def save_consensus(
 
     db.commit()
     return True
+
+
+def fetch_trip_route_info(db: Session, group_id: str) -> dict:
+    """Fetch trip origin, destination, dates, and existing consensus start time/cache."""
+    row = db.execute(
+        text("""
+            SELECT
+                tg.origin,
+                tg.destination,
+                tg.trip_start_date,
+                tg.trip_end_date,
+                gcp.preferred_start_time,
+                gcp.cached_travel_data
+            FROM trip_groups tg
+            LEFT JOIN group_consensus_profiles gcp ON gcp.group_id = tg.id
+            WHERE tg.id = :group_id
+            LIMIT 1
+        """),
+        {"group_id": group_id},
+    ).fetchone()
+
+    if not row:
+        return {}
+
+    return {
+        "origin": row[0],
+        "destination": row[1],
+        "start_date": row[2].isoformat() if row[2] else None,
+        "end_date": row[3].isoformat() if row[3] else None,
+        "preferred_start_time": row[4] or "08:00",
+        "cached_travel_data": row[5],
+    }
+
+
+def save_cached_travel_data(db: Session, group_id: str, travel_data: dict) -> None:
+    """Persist pre-fetched trains, buses, and hotels in group_consensus_profiles."""
+    db.execute(
+        text("""
+            UPDATE group_consensus_profiles
+            SET cached_travel_data = CAST(:data AS jsonb),
+                travel_data_updated_at = CURRENT_TIMESTAMP
+            WHERE group_id = :group_id
+        """),
+        {"group_id": group_id, "data": json.dumps(travel_data)},
+    )
+    db.commit()

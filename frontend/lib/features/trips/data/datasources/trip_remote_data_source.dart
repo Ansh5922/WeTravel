@@ -7,6 +7,8 @@ import '../models/trip_model.dart';
 abstract class TripRemoteDataSource {
   Future<TripModel> createTrip({
     required String name,
+    String? origin,
+    String? destination,
     DateTime? tripStartDate,
     DateTime? tripEndDate,
     String? coverImageUrl,
@@ -28,6 +30,13 @@ abstract class TripRemoteDataSource {
   Future<TripModel> joinViaToken(String token);
 
   Future<GroupConsensusModel> getGroupConsensus(String tripId);
+
+  Future<GroupConsensusModel> updateGroupConsensus({
+    required String tripId,
+    String? preferredStartTime,
+    String? origin,
+    String? destination,
+  });
 
   Future<void> removeMember({
     required String tripId,
@@ -51,6 +60,8 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
   @override
   Future<TripModel> createTrip({
     required String name,
+    String? origin,
+    String? destination,
     DateTime? tripStartDate,
     DateTime? tripEndDate,
     String? coverImageUrl,
@@ -58,6 +69,8 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
     const endpoint = ApiConstants.trips;
     final payload = <String, dynamic>{
       'name': name,
+      if (origin != null && origin.trim().isNotEmpty) 'origin': origin.trim(),
+      if (destination != null && destination.trim().isNotEmpty) 'destination': destination.trim(),
       if (tripStartDate != null) 'tripStartDate': tripStartDate.toIso8601String(),
       if (tripEndDate != null) 'tripEndDate': tripEndDate.toIso8601String(),
       if (coverImageUrl != null && coverImageUrl.trim().isNotEmpty) 'coverImageUrl': coverImageUrl.trim(),
@@ -229,6 +242,33 @@ class TripRemoteDataSourceImpl implements TripRemoteDataSource {
       throw ServerException(msg, e.response?.statusCode);
     } catch (e) {
       debugPrint('[TRIP_REMOTE_DS] 💥 Unexpected Error on getGroupConsensus: $e');
+      throw ServerException(e.toString());
+    }
+  }
+
+  @override
+  Future<GroupConsensusModel> updateGroupConsensus({
+    required String tripId,
+    String? preferredStartTime,
+    String? origin,
+    String? destination,
+  }) async {
+    final endpoint = '${ApiConstants.trips}/$tripId/consensus';
+    final payload = <String, dynamic>{
+      if (preferredStartTime != null) 'preferredStartTime': preferredStartTime,
+      if (origin != null && origin.trim().isNotEmpty) 'origin': origin.trim(),
+      if (destination != null && destination.trim().isNotEmpty) 'destination': destination.trim(),
+    };
+    try {
+      final response = await dio.patch(endpoint, data: payload);
+      final data = response.data as Map<String, dynamic>;
+      final consensusJson =
+          (data['data'] as Map<String, dynamic>?)?['consensus'] as Map<String, dynamic>? ?? data;
+      return GroupConsensusModel.fromJson(consensusJson);
+    } on DioException catch (e) {
+      final msg = e.response?.data?['message']?.toString() ?? 'Failed to update group consensus.';
+      throw ServerException(msg, e.response?.statusCode);
+    } catch (e) {
       throw ServerException(e.toString());
     }
   }
