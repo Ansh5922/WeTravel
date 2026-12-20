@@ -31,13 +31,13 @@ async def fetch_trains(origin_code: str, destination_code: str, departure_date: 
             response.raise_for_status()
             data = response.json()
             trains = data.get("data", {}).get("trainList", [])
-            return _normalize_trains(trains, departure_date)
+            return _normalize_trains(trains, departure_date, origin_code, destination_code)
     except Exception as e:
         print(f"[TravelAPI] Train fetch failed ({e}), using mock data.")
         return _mock_trains(origin_code, destination_code, departure_date)
 
 
-def _normalize_trains(raw_trains: list, departure_date: str) -> list[dict]:
+def _normalize_trains(raw_trains: list, departure_date: str, origin_code: str = "", destination_code: str = "") -> list[dict]:
     # Format and normalize raw API train response records
     result = []
     for t in raw_trains[:10]:
